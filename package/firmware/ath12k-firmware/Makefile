@@ -8,7 +8,7 @@ PKG_MIRROR_HASH:=173abc0f85206a728de168923d7dc53eb2da5b4ea4e251ba8a9fe9dca7667b9
 PKG_RELEASE:=1
 
 PKG_SOURCE_PROTO:=git
-PKG_SOURCE_URL:=https://github.com/VIKINGYFY/ath12k-firmware-ddwrt.git
+PKG_SOURCE_URL:=https://github.com/zerowrt/ath12k-firmware-ddwrt.git
 
 PKG_LICENSE_FILES:=QCN9274/hw1.0/Notice.txt
 

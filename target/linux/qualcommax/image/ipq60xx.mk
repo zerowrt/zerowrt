@@ -124,7 +124,7 @@ define Device/jdcloud_re-cs-07
 	BLOCKSIZE := 64k
 	KERNEL_SIZE := 6144k
 	DEVICE_DTS_CONFIG := config@cp03-c4
-	DEVICE_PACKAGES := -ath11k-firmware-ipq6018 -kmod-ath11k-ahb -wpad-basic-mbedtls kmod-fs-f2fs f2fs-tools
+	DEVICE_PACKAGES := -ath11k-firmware-ipq6018-ddwrt -kmod-ath11k-ahb -wpad-basic-mbedtls kmod-fs-f2fs f2fs-tools
 endef
 TARGET_DEVICES += jdcloud_re-cs-07
 
@@ -213,7 +213,7 @@ define Device/mikrotik_chateau-5g-r17-ax
 	# No ipq-wifi package: this unit's own board data and cal data come out
 	#   of RouterBOOT hard_config at runtime, served to ath11k from the
 	#   firmware hotplug script ipq60xx/base-files/etc/hotplug.d/firmware/
-	#   11-ath11k-caldata. The board-2.bin from ath11k-firmware-ipq6018 has
+	#   11-ath11k-caldata. The board-2.bin from ath11k-firmware-ipq6018-ddwrt has
 	#   no entry this device matches.
 	# The USB basics (kmod-usb3, kmod-usb-dwc3, kmod-usb-dwc3-qcom) are
 	# already DEFAULT_PACKAGES of the target and are not repeated here.

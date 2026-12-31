@@ -1,6 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=qca-ppe-qos
+PKG_VERSION:=20261224
 PKG_RELEASE:=4
 PKG_LICENSE:=GPL-2.0-only
 PKG_MAINTAINER:=Julius Bairaktaris <julius@bairaktaris.de>
@@ -12,18 +13,20 @@ include $(INCLUDE_DIR)/package.mk
 define Package/qca-ppe-qos
   SECTION:=net
   CATEGORY:=Network
-  TITLE:=Qualcomm PPE hardware QoS classifiers
-  DEPENDS:=@(TARGET_qualcommax_ipq807x||TARGET_qualcommax_ipq60xx) \
-	+KERNEL_DCB:dcb +tc +kmod-sched-flower +kmod-sched-act-pedit \
-	+kmod-sched +kmod-sched-prio +kmod-sched-ets +kmod-sched-mqprio +kmod-sched-act-police
+  TITLE:=Qualcomm PPE hardware QoS
+  DEPENDS:=@(TARGET_qualcommax_ipq807x||TARGET_qualcommax_ipq60xx||TARGET_qualcommbe) \
+	+tc +kmod-sched-core +nftables-json +TARGET_qualcommax:ubus +ucode +ucode-mod-fs +ucode-mod-uci \
+	+KERNEL_DCB:dcb +TARGET_qualcommax:kmod-sched-flower \
+	+TARGET_qualcommax:kmod-sched-act-pedit +TARGET_qualcommax:kmod-sched-prio \
+	+TARGET_qualcommax:kmod-sched-ets +TARGET_qualcommax:kmod-sched-mqprio \
+	+TARGET_qualcommax:kmod-sched-act-police
+  CONFLICTS:=ppe-qos
+  EXTRA_DEPENDS:=$(if $(CONFIG_USE_APK),!ppe-qos (>=0))
 endef
 
 define Package/qca-ppe-qos/description
-Configures the classifiers that pick a hardware egress queue on the
-Qualcomm PPE: per-port DSCP-to-priority maps (via dcb app) and the
-switch's small-packet priority, so latency-sensitive traffic is served
-past the bulk queue of a shaped port. Pairs with sqm-scripts' hw_ppe.qos,
-which owns the rates and the bulk queue depth, or ppe_cake.qos.
+Configures AX switch classifiers, BE flow priorities and Wi-Fi policy.
+Both platforms verify hardware port limits and preserve other root qdiscs.
 endef
 
 define Build/Compile
@@ -39,6 +42,13 @@ define Package/qca-ppe-qos/install
 	$(INSTALL_BIN) ./files/qca-ppe-qos.init $(1)/etc/init.d/qca-ppe-qos
 	$(INSTALL_DIR) $(1)/etc/hotplug.d/net
 	$(INSTALL_DATA) ./files/qca-ppe-qos.hotplug $(1)/etc/hotplug.d/net/20-qca-ppe-qos
+	$(INSTALL_DIR) $(1)/etc/uci-defaults $(1)/usr/share/qca-ppe-qos
+	$(INSTALL_BIN) ./files/qca-ppe-qos.migrate $(1)/etc/uci-defaults/91-qca-ppe-qos-migrate
+	$(INSTALL_CONF) ./files/qca-ppe-qos.config $(1)/usr/share/qca-ppe-qos/config.default
+	$(INSTALL_DIR) $(1)/usr/libexec/rpcd $(1)/etc/hotplug.d/iface
+	$(INSTALL_BIN) ./files/qca-ppe-qos.uc $(1)/usr/libexec/qca-ppe-qos.uc
+	$(INSTALL_BIN) ./files/qca-ppe-qos.rpcd $(1)/usr/libexec/rpcd/luci.qca-ppe-qos
+	$(INSTALL_DATA) ./files/qca-ppe-qos.iface $(1)/etc/hotplug.d/iface/20-qca-ppe-qos
 endef
 
 $(eval $(call BuildPackage,qca-ppe-qos))
