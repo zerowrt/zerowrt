@@ -30,7 +30,7 @@ define KernelPackage/$(PKG_NAME)
 	$(PKG_BUILD_DIR)/src/rtl8372n_dsa.ko \
 	$(LINUX_DIR)/net/dsa/tag_rtl837x_8021ad.ko
   AUTOLOAD:=$(call AutoLoad,99,rtl8372n_dsa)
-  DEPENDS:=+kmod-dsa +kmod-regmap-core
+  DEPENDS:=@TARGET_qualcommbe +kmod-dsa +kmod-regmap-core
 endef
 
 define Build/Compile
