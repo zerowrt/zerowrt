@@ -34,6 +34,12 @@ ZeroWrt 是 [OpenWrt](https://openwrt.org) 的一个分支，面向中国大陆�
 | **qualcommax** | Qualcomm IPQ60xx / IPQ807x | 支持 NSS/PPE 硬件卸载 |
 | **qualcommbe** | Qualcomm IPQ53xx / IPQ95xx | Wi-Fi 7 设备 |
 
+仅以上四个平台受支持。本仓保留的其余 target 尚未适配 Linux 7.4，请勿在 `make menuconfig` 中选择。
+
+默认中文界面依赖 luci feed 提供的中文语言包，并由 OpenWrt-Action 的编译配置启用。
+
+`feeds.conf.default` 中的五个 feed 均指向浮动的 `zerowrt-25.12` 分支而非固定提交，这是刻意设计：feed 随官方 OpenWrt 25.12.x 小版本合并一同更新，拉取源码更新后请同步更新 feeds。
+
 ## 官方渠道
 
 如果您有技术问题需要讨论或分享，欢迎加入以下渠道：

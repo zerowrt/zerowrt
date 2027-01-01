@@ -34,6 +34,12 @@ ZeroWrt is a fork of [OpenWrt](https://openwrt.org) for users in mainland China.
 | **qualcommax** | Qualcomm IPQ60xx / IPQ807x | NSS/PPE hardware offload |
 | **qualcommbe** | Qualcomm IPQ53xx / IPQ95xx | Wi-Fi 7 devices |
 
+Only the four platforms above are supported. The remaining targets kept in this repository have not been adapted to Linux 7.4; do not select them in `make menuconfig`.
+
+The default Chinese UI relies on the Chinese language packs from the luci feed, enabled by the OpenWrt-Action build configuration.
+
+All five feeds in `feeds.conf.default` intentionally track the floating `zerowrt-25.12` branch rather than a pinned commit, so they move together with the official OpenWrt 25.12.x point-release merges; update the feeds after pulling source updates.
+
 ## Official Channels
 
 If you have technical questions to discuss or experience to share, feel free to join us through the following channels:
