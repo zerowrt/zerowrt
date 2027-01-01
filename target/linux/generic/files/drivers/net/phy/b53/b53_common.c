@@ -19,6 +19,7 @@
 #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
 
 #include <linux/delay.h>
+#include <linux/string.h>
 #include <linux/export.h>
 #include <linux/gpio.h>
 #include <linux/kernel.h>

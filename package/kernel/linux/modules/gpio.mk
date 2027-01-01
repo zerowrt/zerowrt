@@ -40,22 +40,6 @@ endef
 $(eval $(call KernelPackage,gpio-beeper))
 
 
-define KernelPackage/gpio-cascade
-  SUBMENU:=$(GPIO_MENU)
-  TITLE:=Generic GPIO cascade
-  KCONFIG:=CONFIG_GPIO_CASCADE
-  DEPENDS:=@GPIO_SUPPORT +kmod-mux-core
-  FILES:=$(LINUX_DIR)/drivers/gpio/gpio-cascade.ko
-  AUTOLOAD:=$(call AutoLoad,29,gpio-cascade,1)
-endef
-
-define KernelPackage/gpio-cascade/description
-  Kernel module for Generic GPIO cascade
-endef
-
-$(eval $(call KernelPackage,gpio-cascade))
-
-
 define KernelPackage/gpio-f7188x
   SUBMENU:=$(GPIO_MENU)
   TITLE:=Fintek F718xx/F818xx GPIO Support
@@ -88,6 +72,39 @@ define KernelPackage/gpio-it87/description
 endef
 
 $(eval $(call KernelPackage,gpio-it87))
+
+
+define KernelPackage/gpio-latch
+  SUBMENU:=$(GPIO_MENU)
+  TITLE:=GPIO latch driver
+  KCONFIG:=CONFIG_GPIO_LATCH
+  DEPENDS:=@GPIO_SUPPORT
+  FILES:=$(LINUX_DIR)/drivers/gpio/gpio-latch.ko
+  AUTOLOAD:=$(call AutoProbe,gpio-latch)
+endef
+
+define KernelPackage/gpio-latch/description
+  Kernel module for GPIO multiplexers based on latches connected to
+  other GPIOs
+endef
+
+$(eval $(call KernelPackage,gpio-latch))
+
+
+define KernelPackage/gpio-line-mux
+  SUBMENU:=$(GPIO_MENU)
+  TITLE:=Virtual GPIO line multiplexer
+  KCONFIG:=CONFIG_GPIO_LINE_MUX
+  DEPENDS:=@GPIO_SUPPORT +kmod-mux-core
+  FILES:=$(LINUX_DIR)/drivers/gpio/gpio-line-mux.ko
+  AUTOLOAD:=$(call AutoLoad,29,gpio-line-mux,1)
+endef
+
+define KernelPackage/gpio-line-mux/description
+  Kernel module for Virtual GPIO line multiplexer
+endef
+
+$(eval $(call KernelPackage,gpio-line-mux))
 
 
 define KernelPackage/gpio-nxp-74hc164

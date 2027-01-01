@@ -16,6 +16,7 @@
  */
 
 #include <linux/list.h>
+#include <linux/string.h>
 #include <linux/bitops.h>
 #include <linux/switch.h>
 #include <linux/delay.h>

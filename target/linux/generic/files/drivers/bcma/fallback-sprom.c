@@ -9,6 +9,7 @@
  */
 
 #include <linux/bcma/bcma.h>
+#include <linux/string.h>
 #include <linux/etherdevice.h>
 #include <linux/firmware.h>
 #include <linux/init.h>

@@ -14,6 +14,7 @@
  */
 
 #include <linux/if.h>
+#include <linux/string.h>
 #include <linux/module.h>
 #include <linux/init.h>
 #include <linux/list.h>
@@ -895,19 +896,19 @@ rtl8306_config_init(struct phy_device *pdev)
 	switch(chiptype) {
 	case 0:
 	case 2:
-		strncpy(priv->hwname, RTL_NAME_S, sizeof(priv->hwname));
+		strscpy(priv->hwname, RTL_NAME_S, sizeof(priv->hwname));
 		priv->type = RTL_TYPE_S;
 		break;
 	case 1:
-		strncpy(priv->hwname, RTL_NAME_SD, sizeof(priv->hwname));
+		strscpy(priv->hwname, RTL_NAME_SD, sizeof(priv->hwname));
 		priv->type = RTL_TYPE_SD;
 		break;
 	case 3:
-		strncpy(priv->hwname, RTL_NAME_SDM, sizeof(priv->hwname));
+		strscpy(priv->hwname, RTL_NAME_SDM, sizeof(priv->hwname));
 		priv->type = RTL_TYPE_SDM;
 		break;
 	default:
-		strncpy(priv->hwname, RTL_NAME_UNKNOWN, sizeof(priv->hwname));
+		strscpy(priv->hwname, RTL_NAME_UNKNOWN, sizeof(priv->hwname));
 		break;
 	}
 
@@ -1047,14 +1048,14 @@ static struct phy_driver rtl8306_driver = {
 static int __init
 rtl_init(void)
 {
-	phy_register_fixup_for_id(PHY_ANY_ID, rtl8306_fixup);
-	return phy_driver_register(&rtl8306_driver, THIS_MODULE);
+	phy_register_fixup_for_uid(0, 0, rtl8306_fixup);
+	return phy_drivers_register(&rtl8306_driver, 1, THIS_MODULE);
 }
 
 static void __exit
 rtl_exit(void)
 {
-	phy_driver_unregister(&rtl8306_driver);
+	phy_drivers_unregister(&rtl8306_driver, 1);
 }
 
 module_init(rtl_init);

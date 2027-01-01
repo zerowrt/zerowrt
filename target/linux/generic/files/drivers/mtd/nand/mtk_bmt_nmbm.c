@@ -1,4 +1,5 @@
 #include <linux/crc32.h>
+#include <linux/string.h>
 #include <linux/slab.h>
 #include "mtk_bmt.h"
 
