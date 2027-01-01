@@ -1,0 +1,38 @@
+From: MinimaxFlora <MinimaxFlora@users.noreply.github.com>
+Subject: [PATCH] wifi: ath12k: ahb: use qcom_pas API on kernel 7.4
+
+qcom_scm_pas_auth_and_reset()/qcom_scm_pas_shutdown() were
+replaced by qcom_pas_auth_and_reset()/qcom_pas_shutdown()
+(<linux/firmware/qcom/qcom_pas.h>) in newer kernels.
+
+Signed-off-by: MinimaxFlora <MinimaxFlora@users.noreply.github.com>
+---
+--- a/drivers/net/wireless/ath/ath12k/ahb.c
++++ b/drivers/net/wireless/ath/ath12k/ahb.c
+@@ -5,7 +5,7 @@
+  */
+ 
+ #include <linux/dma-mapping.h>
+-#include <linux/firmware/qcom/qcom_scm.h>
++#include <linux/firmware/qcom/qcom_pas.h>
+ #include <linux/of.h>
+ #include <linux/of_device.h>
+ #include <linux/platform_device.h>
+@@ -446,7 +446,7 @@ static int ath12k_ahb_power_up(struct at
+ 
+ 	if (ab_ahb->scm_auth_enabled) {
+ 		/* Authenticate FW image using peripheral ID */
+-		ret = qcom_scm_pas_auth_and_reset(pasid);
++		ret = qcom_pas_auth_and_reset(pasid);
+ 		if (ret) {
+ 			ath12k_err(ab, "failed to boot the remote processor %d\n", ret);
+ 			goto err_fw2;
+@@ -511,7 +511,7 @@ static void ath12k_ahb_power_down(struct
+ 		pasid = (u32_encode_bits(ab_ahb->userpd_id, ATH12K_USERPD_ID_MASK)) |
+ 			 ATH12K_AHB_UPD_SWID;
+ 		/* Release the firmware */
+-		ret = qcom_scm_pas_shutdown(pasid);
++		ret = qcom_pas_shutdown(pasid);
+ 		if (ret)
+ 			ath12k_err(ab, "scm pas shutdown failed for userPD%d\n",
+ 				   ab_ahb->userpd_id);

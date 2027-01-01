@@ -1,0 +1,52 @@
+From: MinimaxFlora <265198154+MinimaxFlora@users.noreply.github.com>
+Subject: [PATCH] wifi: mt76: pass link_id to inband discovery template helpers
+
+mac80211 in backports 7.2 added a link_id argument to
+ieee80211_get_fils_discovery_tmpl() and
+ieee80211_get_unsol_bcast_probe_resp_tmpl(). The pinned mt76 source
+still calls both helpers with two arguments, which fails to build
+against the new headers.
+
+Pass 0 for mt7915, which has no MLO links, and link_conf->link_id
+for mt7996, matching upstream mt76.
+
+Signed-off-by: MinimaxFlora <265198154+MinimaxFlora@users.noreply.github.com>
+---
+ mt7915/mcu.c | 4 ++--
+ mt7996/mcu.c | 6 ++++--
+ 2 files changed, 6 insertions(+), 4 deletions(-)
+
+--- a/mt7915/mcu.c
++++ b/mt7915/mcu.c
+@@ -1984,11 +1984,11 @@
+ 
+ 	if (changed & BSS_CHANGED_FILS_DISCOVERY) {
+ 		interval = vif->bss_conf.fils_discovery.max_interval;
+-		skb = ieee80211_get_fils_discovery_tmpl(hw, vif);
++		skb = ieee80211_get_fils_discovery_tmpl(hw, vif, 0);
+ 	} else if (changed & BSS_CHANGED_UNSOL_BCAST_PROBE_RESP &&
+ 		   vif->bss_conf.unsol_bcast_probe_resp_interval) {
+ 		interval = vif->bss_conf.unsol_bcast_probe_resp_interval;
+-		skb = ieee80211_get_unsol_bcast_probe_resp_tmpl(hw, vif);
++		skb = ieee80211_get_unsol_bcast_probe_resp_tmpl(hw, vif, 0);
+ 	}
+ 
+ 	if (!skb) {
+--- a/mt7996/mcu.c
++++ b/mt7996/mcu.c
+@@ -3138,11 +3138,13 @@
+ 	if (changed & BSS_CHANGED_FILS_DISCOVERY &&
+ 	    link_conf->fils_discovery.max_interval) {
+ 		interval = link_conf->fils_discovery.max_interval;
+-		skb = ieee80211_get_fils_discovery_tmpl(hw, vif);
++		skb = ieee80211_get_fils_discovery_tmpl(hw, vif,
++							link_conf->link_id);
+ 	} else if (changed & BSS_CHANGED_UNSOL_BCAST_PROBE_RESP &&
+ 		   link_conf->unsol_bcast_probe_resp_interval) {
+ 		interval = link_conf->unsol_bcast_probe_resp_interval;
+-		skb = ieee80211_get_unsol_bcast_probe_resp_tmpl(hw, vif);
++		skb = ieee80211_get_unsol_bcast_probe_resp_tmpl(hw, vif,
++								link_conf->link_id);
+ 	}
+ 
+ 	if (!skb) {
