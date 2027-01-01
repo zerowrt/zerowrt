@@ -74,7 +74,7 @@ define Device/cambiumnetworks_xe3-4
 	PAGESIZE := 2048
 	DEVICE_DTS_CONFIG := config@cp01-c3-xv3-4
 	SOC := ipq6010
-	DEVICE_PACKAGES := ipq-wifi-cambiumnetworks_xe34 ath11k-firmware-qcn9074 kmod-ath11k-pci
+	DEVICE_PACKAGES := ipq-wifi-cambiumnetworks_xe34 ath11k-firmware-qcn9074-ddwrt kmod-ath11k-pci
 endef
 TARGET_DEVICES += cambiumnetworks_xe3-4
 
@@ -112,7 +112,7 @@ define Device/jdcloud_re-cs-02
 	BLOCKSIZE := 64k
 	KERNEL_SIZE := 6144k
 	DEVICE_DTS_CONFIG := config@cp03-c3
-	DEVICE_PACKAGES := ath11k-firmware-qcn9074 ipq-wifi-jdcloud_re-cs-02 kmod-ath11k-pci kmod-fs-f2fs f2fs-tools
+	DEVICE_PACKAGES := ath11k-firmware-qcn9074-ddwrt ipq-wifi-jdcloud_re-cs-02 kmod-ath11k-pci kmod-fs-f2fs f2fs-tools
 endef
 TARGET_DEVICES += jdcloud_re-cs-02
 
@@ -187,7 +187,7 @@ define Device/linksys_mr7500
 	NAND_SIZE := 512m
 	IMAGE_SIZE := 147456k
 	DEVICE_PACKAGES += ipq-wifi-linksys_mr7500 \
-		ath11k-firmware-qcn9074 kmod-ath11k-pci \
+		ath11k-firmware-qcn9074-ddwrt kmod-ath11k-pci \
 		kmod-leds-pwm
 endef
 TARGET_DEVICES += linksys_mr7500
@@ -399,7 +399,7 @@ define Device/wallys_dr6018s
 	NAND_SIZE := 256m
 	IMAGES += nand-factory.bin
 	IMAGE/nand-factory.bin := append-ubi | qsdk-ipq-factory-nand
-	DEVICE_PACKAGES := ath11k-firmware-qcn9074 ipq-wifi-wallys_dr6018s kmod-ath11k-pci
+	DEVICE_PACKAGES := ath11k-firmware-qcn9074-ddwrt ipq-wifi-wallys_dr6018s kmod-ath11k-pci
 endef
 TARGET_DEVICES += wallys_dr6018s
 

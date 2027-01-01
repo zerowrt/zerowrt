@@ -242,7 +242,7 @@ define Device/iodata_wn-dax5400qr
 	IMAGES += factory.bin
 	IMAGE/factory.bin := append-ubi | qsdk-ipq-factory-nand | \
 		mstc-header 4.04(XZC.1)b90 0x480
-	DEVICE_PACKAGES := ath11k-firmware-ipq5018 ath11k-firmware-qcn9074 \
+	DEVICE_PACKAGES := ath11k-firmware-ipq5018-ddwrt ath11k-firmware-qcn9074-ddwrt \
 		ipq-wifi-iodata_wn-dax5400qr kmod-ath11k-pci kmod-phy-realtek
 endef
 TARGET_DEVICES += iodata_wn-dax5400qr
@@ -275,9 +275,9 @@ define Device/linksys_mr5500
 	$(call Device/linksys_ipq50xx_mx_base)
 	DEVICE_MODEL := MR5500
 	DEVICE_DTS_CONFIG := config@mp03.1
-	DEVICE_PACKAGES := ath11k-firmware-ipq5018 \
+	DEVICE_PACKAGES := ath11k-firmware-ipq5018-ddwrt \
 		kmod-ath11k-pci \
-		ath11k-firmware-qcn9074 \
+		ath11k-firmware-qcn9074-ddwrt \
 		ipq-wifi-linksys_mr5500 \
 		kmod-usb-ledtrig-usbport
 endef
@@ -296,9 +296,9 @@ define Device/linksys_mx5500
 	$(call Device/linksys_ipq50xx_mx_base)
 	DEVICE_MODEL := MX5500
 	DEVICE_DTS_CONFIG := config@mp03.1
-	DEVICE_PACKAGES := ath11k-firmware-ipq5018 \
+	DEVICE_PACKAGES := ath11k-firmware-ipq5018-ddwrt \
 		kmod-ath11k-pci \
-		ath11k-firmware-qcn9074 \
+		ath11k-firmware-qcn9074-ddwrt \
 		ipq-wifi-linksys_mx5500
 endef
 TARGET_DEVICES += linksys_mx5500
@@ -325,9 +325,9 @@ define Device/linksys_spnmx56
 	$(call Device/linksys_ipq50xx_mx_base)
 	DEVICE_MODEL := SPNMX56
 	DEVICE_DTS_CONFIG := config@mp03.1
-	DEVICE_PACKAGES := ath11k-firmware-ipq5018 \
+	DEVICE_PACKAGES := ath11k-firmware-ipq5018-ddwrt \
 		kmod-ath11k-pci \
-		ath11k-firmware-qcn9074 \
+		ath11k-firmware-qcn9074-ddwrt \
 		ipq-wifi-linksys_spnmx56
 endef
 TARGET_DEVICES += linksys_spnmx56
@@ -402,9 +402,9 @@ define Device/tplink_eap650-outdoor-v1
 	PAGESIZE := 2048
 	NAND_SIZE := 128m
 	SOC := ipq5018
-	DEVICE_PACKAGES := ath11k-firmware-ipq5018 \
+	DEVICE_PACKAGES := ath11k-firmware-ipq5018-ddwrt \
 		kmod-ath11k-pci \
-		ath11k-firmware-qcn9074 \
+		ath11k-firmware-qcn9074-ddwrt \
 		ipq-wifi-tplink_eap650-outdoor-v1 \
 		kmod-phy-realtek
 endef
@@ -458,9 +458,9 @@ define Device/ubnt_unifi-6-pro
 	DEVICE_ALT0_MODEL := U6-Pro
 	SOC := ipq5018
 	DEVICE_DTS_CONFIG := config@a650
-	DEVICE_PACKAGES := ath11k-firmware-ipq5018 \
+	DEVICE_PACKAGES := ath11k-firmware-ipq5018-ddwrt \
 		kmod-ath11k-pci \
-		ath11k-firmware-qcn9074 \
+		ath11k-firmware-qcn9074-ddwrt \
 		ipq-wifi-ubnt_unifi-6-pro \
 		kmod-fs-f2fs f2fs-tools
 endef
@@ -501,9 +501,9 @@ define Device/xiaomi_ax6000
 	$(call Device/xiaomi_ipq50xx_ax_base)
 	DEVICE_MODEL := AX6000
 	DEVICE_DTS_CONFIG := config@mp03.1
-	DEVICE_PACKAGES := ath11k-firmware-ipq5018 \
+	DEVICE_PACKAGES := ath11k-firmware-ipq5018-ddwrt \
 		kmod-ath11k-pci \
-		ath11k-firmware-qcn9074 \
+		ath11k-firmware-qcn9074-ddwrt \
 		kmod-ath10k-ct-smallbuffers \
 		ath10k-firmware-qca9887-ct \
 		ipq-wifi-xiaomi_ax6000
@@ -514,9 +514,9 @@ define Device/xiaomi_redmi-ax5400
 	$(call Device/xiaomi_ipq50xx_ax_base)
 	DEVICE_MODEL := Redmi AX5400
 	DEVICE_DTS_CONFIG := config@mp03.1
-	DEVICE_PACKAGES := ath11k-firmware-ipq5018 \
+	DEVICE_PACKAGES := ath11k-firmware-ipq5018-ddwrt \
 		kmod-ath11k-pci \
-		ath11k-firmware-qcn9074 \
+		ath11k-firmware-qcn9074-ddwrt \
 		ipq-wifi-xiaomi_redmi-ax5400
 endef
 TARGET_DEVICES += xiaomi_redmi-ax5400
@@ -538,9 +538,9 @@ define Device/xunison_exigo-hub-d50-5g
 	DEVICE_DTS_CONFIG := config@mp03.1
 	IMAGES := factory.img sysupgrade.bin
 	IMAGE/factory.img := append-ubi | check-size
-	DEVICE_PACKAGES := ath11k-firmware-ipq5018 \
+	DEVICE_PACKAGES := ath11k-firmware-ipq5018-ddwrt \
 		kmod-ath11k-pci \
-		ath11k-firmware-qcn9074 \
+		ath11k-firmware-qcn9074-ddwrt \
 		ipq-wifi-xunison_exigo-hub-d50-5g \
 		kmod-ledtrig-network \
 		kmod-mhi-pci-generic \
@@ -573,9 +573,9 @@ define Device/yuncore_ax850
 	PAGESIZE := 2048
 	SOC := ipq5018
 	DEVICE_DTS_CONFIG := config@mp03.1
-	DEVICE_PACKAGES := ath11k-firmware-ipq5018 \
+	DEVICE_PACKAGES := ath11k-firmware-ipq5018-ddwrt \
 		kmod-ath11k-pci \
-		ath11k-firmware-qcn9074 \
+		ath11k-firmware-qcn9074-ddwrt \
 		ipq-wifi-yuncore_ax850
 endef
 TARGET_DEVICES += yuncore_ax850
@@ -591,9 +591,9 @@ define Device/zte_t5400
 	PAGESIZE := 2048
 	IMAGE_SIZE := 61440k
 	NAND_SIZE := 256m
-	DEVICE_PACKAGES := ath11k-firmware-ipq5018 \
+	DEVICE_PACKAGES := ath11k-firmware-ipq5018-ddwrt \
 		kmod-ath11k-pci \
-		ath11k-firmware-qcn9074 \
+		ath11k-firmware-qcn9074-ddwrt \
 		ipq-wifi-zte_t5400
 endef
 TARGET_DEVICES += zte_t5400
