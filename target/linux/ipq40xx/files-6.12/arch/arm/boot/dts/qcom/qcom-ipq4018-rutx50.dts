@@ -117,7 +117,7 @@
 			#address-cells = <1>;
 			#size-cells = <0>;
 
-			gpio-sck = <&tlmm 1 GPIO_ACTIVE_HIGH>;
+			sck-gpios = <&tlmm 1 GPIO_ACTIVE_HIGH>;
 			gpio-mosi = <&tlmm 3 GPIO_ACTIVE_HIGH>;
 			cs-gpios = <&tlmm 2 GPIO_ACTIVE_LOW>;
 			num-chipselects = <1>;

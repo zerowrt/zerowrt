@@ -21,7 +21,6 @@
 ** 07 JUL 2009  Xu Liang        Init Version
 *******************************************************************************/
 
-#include <linux/version.h>
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/types.h>
@@ -33,9 +32,10 @@
 #include <linux/etherdevice.h>
 #include <linux/interrupt.h>
 #include <linux/netdevice.h>
+#include <linux/mod_devicetable.h>
 #include <linux/platform_device.h>
-#include <linux/of_device.h>
 #include <linux/of_net.h>
+#include <linux/dma-mapping.h>
 
 #include "ifxmips_ptm_vdsl.h"
 #include <lantiq_soc.h>
@@ -78,15 +78,32 @@ static int ptm_stop(struct net_device *);
   static int ptm_napi_poll(struct napi_struct *, int);
 static int ptm_hard_start_xmit(struct sk_buff *, struct net_device *);
 static int ptm_ioctl(struct net_device *, struct ifreq *, void __user *, int);
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5,6,0)
-static void ptm_tx_timeout(struct net_device *);
-#else
 static void ptm_tx_timeout(struct net_device *, unsigned int txqueue);
-#endif
+
+/*  Streaming-mapping parameters of every buffer handed to the PP32.
+ *  The firmware can return a buffer on a different ring from the one
+ *  it was given on, so the unmap must not infer size or direction
+ *  from the ring the buffer is found on.  */
+struct ptm_skb_cb {
+    dma_addr_t dma_addr;
+    unsigned int dma_len;
+    unsigned char dma_dir;
+};
+#define PTM_SKB_CB(skb) ((struct ptm_skb_cb *)&((skb)->cb[0]))
 
 static inline struct sk_buff* alloc_skb_rx(void);
 static inline struct sk_buff* alloc_skb_tx(unsigned int);
 static inline struct sk_buff *get_skb_pointer(unsigned int);
+static struct sk_buff *unmap_skb(unsigned int);
+
+/* device for the streaming DMA mappings of packet buffers */
+static struct device *g_ptm_dev;
+
+/*
+ * An RX buffer mapping covers the stashed skb pointer and the whole
+ * buffer the firmware may write to.
+ */
+#define RX_TOTAL_BUFFER_SIZE (sizeof(struct sk_buff *) + RX_MAX_BUFFER_SIZE)
 static inline int get_tx_desc(unsigned int, unsigned int *);
 
 /*
@@ -130,11 +147,7 @@ static char *g_net_dev_name[1] = {"dsl0"};
 
 static int g_ptm_prio_queue_map[8];
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5,9,0)
-static DECLARE_TASKLET(g_swap_desc_tasklet, do_swap_desc_tasklet, 0);
-#else
 static DECLARE_TASKLET_OLD(g_swap_desc_tasklet, do_swap_desc_tasklet);
-#endif
 
 
 unsigned int ifx_ptm_dbg_enable = DBG_ENABLE_MASK_ERR;
@@ -155,11 +168,7 @@ static int ptm_setup(struct device_node *np, struct net_device *dev, int ndev)
     dev->netdev_ops      = &g_ptm_netdev_ops;
     /* Allow up to 1508 bytes, for RFC4638 */
     dev->max_mtu         = ETH_DATA_LEN + 8;
-#if (LINUX_VERSION_CODE < KERNEL_VERSION(5,19,0))
-    netif_napi_add(dev, &g_ptm_priv_data.itf[ndev].napi, ptm_napi_poll, 16);
-#else
     netif_napi_add_weight(dev, &g_ptm_priv_data.itf[ndev].napi, ptm_napi_poll, 16);
-#endif
     dev->watchdog_timeo  = ETH_WATCHDOG_TIMEOUT;
 
     err = of_get_ethdev_address(np, dev);
@@ -237,6 +246,8 @@ static unsigned int ptm_poll(int ndev, unsigned int work_to_do)
 
         new_skb = alloc_skb_rx();
         if ( new_skb != NULL ) {
+            dma_unmap_single(g_ptm_dev, PTM_SKB_CB(skb)->dma_addr,
+                             PTM_SKB_CB(skb)->dma_len, PTM_SKB_CB(skb)->dma_dir);
             skb_reserve(skb, reg_desc.byteoff);
             skb_put(skb, reg_desc.datalen);
 
@@ -302,12 +313,20 @@ static int ptm_hard_start_xmit(struct sk_buff *skb, struct net_device *dev)
     struct tx_descriptor reg_desc = {0};
     struct sk_buff *skb_to_free;
     unsigned int byteoff;
+    dma_addr_t mapping;
 
     ASSERT(dev == g_net_dev[0], "incorrect device");
 
     if ( !g_showtime ) {
         err("not in showtime");
         goto PTM_HARD_START_XMIT_FAIL;
+    }
+
+    /*  Pad short frames to ETH_ZLEN so the bytes after the frame are
+     *  zeros rather than stale memory.  */
+    if ( eth_skb_pad(skb) ) {
+        g_ptm_priv_data.itf[0].stats.tx_dropped++;
+        return NETDEV_TX_OK;
     }
 
     /*  allocate descriptor */
@@ -340,26 +359,33 @@ static int ptm_hard_start_xmit(struct sk_buff *skb, struct net_device *dev)
         dev_kfree_skb_any(skb);
         skb = new_skb;
         byteoff = (unsigned int)skb->data & (DATA_BUFFER_ALIGNMENT - 1);
-        /*  write back to physical memory   */
-        dma_cache_wback((unsigned long)skb->data, skb->len);
     }
 
     /* make the skb unowned */
     skb_orphan(skb);
 
     *(struct sk_buff **)((unsigned int)skb->data - byteoff - sizeof(struct sk_buff *)) = skb;
-    /*  write back to physical memory   */
-    dma_cache_wback((unsigned long)skb->data - byteoff - sizeof(struct sk_buff *), skb->len + byteoff + sizeof(struct sk_buff *));
+
+    /*  the mapping covers the stashed skb pointer and the frame  */
+    mapping = dma_map_single(g_ptm_dev,
+                             skb->data - byteoff - sizeof(struct sk_buff *),
+                             sizeof(struct sk_buff *) + byteoff + skb->len,
+                             DMA_TO_DEVICE);
+    if ( dma_mapping_error(g_ptm_dev, mapping) )
+        goto ALLOC_SKB_TX_FAIL;
+    PTM_SKB_CB(skb)->dma_addr = mapping;
+    PTM_SKB_CB(skb)->dma_len  = sizeof(struct sk_buff *) + byteoff + skb->len;
+    PTM_SKB_CB(skb)->dma_dir  = DMA_TO_DEVICE;
 
     /*  free previous skb   */
-    skb_to_free = get_skb_pointer(desc->dataptr);
+    skb_to_free = unmap_skb(desc->dataptr);
     if ( skb_to_free != NULL )
         dev_kfree_skb_any(skb_to_free);
 
     /*  update descriptor   */
     reg_desc.small   = 0;
-    reg_desc.dataptr = (unsigned int)skb->data & (0x0FFFFFFF ^ (DATA_BUFFER_ALIGNMENT - 1));
-    reg_desc.datalen = skb->len < ETH_ZLEN ? ETH_ZLEN : skb->len;
+    reg_desc.dataptr = (mapping + sizeof(struct sk_buff *)) & 0x0FFFFFFF;
+    reg_desc.datalen = skb->len;
     reg_desc.qid     = g_ptm_prio_queue_map[skb->priority > 7 ? 7 : skb->priority];
     reg_desc.byteoff = byteoff;
     reg_desc.own     = 1;
@@ -497,11 +523,7 @@ static int ptm_ioctl(struct net_device *dev, struct ifreq *ifr, void __user *dat
     return 0;
 }
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5,6,0)
-static void ptm_tx_timeout(struct net_device *dev)
-#else
 static void ptm_tx_timeout(struct net_device *dev, unsigned int txqueue)
-#endif
 {
     ASSERT(dev == g_net_dev[0], "incorrect device");
 
@@ -517,6 +539,7 @@ static void ptm_tx_timeout(struct net_device *dev, unsigned int txqueue)
 static inline struct sk_buff* alloc_skb_rx(void)
 {
     struct sk_buff *skb;
+    dma_addr_t mapping;
 
     /*  allocate memroy including trailer and padding   */
     skb = dev_alloc_skb(RX_MAX_BUFFER_SIZE + DATA_BUFFER_ALIGNMENT);
@@ -527,10 +550,17 @@ static inline struct sk_buff* alloc_skb_rx(void)
         /*  pub skb in reserved area "skb->data - 4"    */
         *((struct sk_buff **)skb->data - 1) = skb;
         wmb();
-        /*  write back and invalidate cache    */
-        dma_cache_wback_inv((unsigned long)skb->data - sizeof(skb), sizeof(skb));
-        /*  invalidate cache    */
-        dma_cache_inv((unsigned long)skb->data, (unsigned int)skb->end - (unsigned int)skb->data);
+        /*  hand the stash word and the buffer over to the device  */
+        mapping = dma_map_single(g_ptm_dev,
+                                 skb->data - sizeof(struct sk_buff *),
+                                 RX_TOTAL_BUFFER_SIZE, DMA_BIDIRECTIONAL);
+        if ( dma_mapping_error(g_ptm_dev, mapping) ) {
+            dev_kfree_skb_any(skb);
+            return NULL;
+        }
+        PTM_SKB_CB(skb)->dma_addr = mapping;
+        PTM_SKB_CB(skb)->dma_len  = RX_TOTAL_BUFFER_SIZE;
+        PTM_SKB_CB(skb)->dma_dir  = DMA_BIDIRECTIONAL;
     }
 
     return skb;
@@ -567,6 +597,17 @@ static inline struct sk_buff *get_skb_pointer(unsigned int dataptr)
 
     ASSERT((unsigned int)skb >= KSEG0, "invalid skb - skb = %#08x, dataptr = %#08x", (unsigned int)skb, dataptr);
     ASSERT((((unsigned int)skb->data & (0x0FFFFFFF ^ (DATA_BUFFER_ALIGNMENT - 1))) | KSEG1) == (dataptr | KSEG1), "invalid skb - skb = %#08x, skb->data = %#08x, dataptr = %#08x", (unsigned int)skb, (unsigned int)skb->data, dataptr);
+
+    return skb;
+}
+
+static struct sk_buff *unmap_skb(unsigned int dataptr)
+{
+    struct sk_buff *skb = get_skb_pointer(dataptr);
+
+    if ( skb != NULL )
+        dma_unmap_single(g_ptm_dev, PTM_SKB_CB(skb)->dma_addr,
+                         PTM_SKB_CB(skb)->dma_len, PTM_SKB_CB(skb)->dma_dir);
 
     return skb;
 }
@@ -630,7 +671,6 @@ static void do_swap_desc_tasklet(unsigned long arg)
     int budget = 32;
     volatile struct tx_descriptor *desc;
     struct sk_buff *skb;
-    unsigned int byteoff;
 
     while ( budget-- > 0 ) {
 	if ( WAN_SWAP_DESC_BASE[g_ptm_priv_data.itf[0].tx_swap_desc_pos].own )  //  if PP32 hold descriptor
@@ -640,15 +680,14 @@ static void do_swap_desc_tasklet(unsigned long arg)
         if ( ++g_ptm_priv_data.itf[0].tx_swap_desc_pos == WAN_SWAP_DESC_NUM )
             g_ptm_priv_data.itf[0].tx_swap_desc_pos = 0;
 
-        skb = get_skb_pointer(desc->dataptr);
+        skb = unmap_skb(desc->dataptr);
         if ( skb != NULL )
             dev_kfree_skb_any(skb);
 
-        skb = alloc_skb_tx(RX_MAX_BUFFER_SIZE);
+        /*  alloc_skb_rx() stashes the skb pointer and maps the buffer  */
+        skb = alloc_skb_rx();
         if ( skb == NULL )
             panic("can't allocate swap buffer for PPE firmware use\n");
-        byteoff = (unsigned int)skb->data & (DATA_BUFFER_ALIGNMENT - 1);
-        *(struct sk_buff **)((unsigned int)skb->data - byteoff - sizeof(struct sk_buff *)) = skb;
 
         desc->dataptr = (unsigned int)skb->data & 0x0FFFFFFF;
         desc->own = 1;
@@ -903,8 +942,12 @@ static inline int init_tables(void)
     return 0;
 
 ALLOC_SKB_RX_FAIL:
-    while ( i-- > 0 )
+    while ( i-- > 0 ) {
+        dma_unmap_single(g_ptm_dev, PTM_SKB_CB(skb_pool[i])->dma_addr,
+                         PTM_SKB_CB(skb_pool[i])->dma_len,
+                         PTM_SKB_CB(skb_pool[i])->dma_dir);
         dev_kfree_skb_any(skb_pool[i]);
+    }
     return -1;
 }
 
@@ -914,32 +957,32 @@ static inline void clear_tables(void)
     int i, j;
 
     for ( i = 0; i < WAN_RX_DESC_NUM; i++ ) {
-        skb = get_skb_pointer(WAN_RX_DESC_BASE[i].dataptr);
+        skb = unmap_skb(WAN_RX_DESC_BASE[i].dataptr);
         if ( skb != NULL )
             dev_kfree_skb_any(skb);
     }
 
     for ( i = 0; i < CPU_TO_WAN_TX_DESC_NUM; i++ ) {
-        skb = get_skb_pointer(CPU_TO_WAN_TX_DESC_BASE[i].dataptr);
+        skb = unmap_skb(CPU_TO_WAN_TX_DESC_BASE[i].dataptr);
         if ( skb != NULL )
             dev_kfree_skb_any(skb);
     }
 
     for ( j = 0; j < 8; j++ )
         for ( i = 0; i < WAN_TX_DESC_NUM; i++ ) {
-            skb = get_skb_pointer(WAN_TX_DESC_BASE(j)[i].dataptr);
+            skb = unmap_skb(WAN_TX_DESC_BASE(j)[i].dataptr);
             if ( skb != NULL )
                 dev_kfree_skb_any(skb);
         }
 
     for ( i = 0; i < WAN_SWAP_DESC_NUM; i++ ) {
-        skb = get_skb_pointer(WAN_SWAP_DESC_BASE[i].dataptr);
+        skb = unmap_skb(WAN_SWAP_DESC_BASE[i].dataptr);
         if ( skb != NULL )
             dev_kfree_skb_any(skb);
     }
 
     for ( i = 0; i < FASTPATH_TO_WAN_TX_DESC_NUM; i++ ) {
-        skb = get_skb_pointer(FASTPATH_TO_WAN_TX_DESC_BASE[i].dataptr);
+        skb = unmap_skb(FASTPATH_TO_WAN_TX_DESC_BASE[i].dataptr);
         if ( skb != NULL )
             dev_kfree_skb_any(skb);
     }
@@ -1000,8 +1043,6 @@ static int ptm_showtime_exit(void)
 static const struct of_device_id ltq_ptm_match[] = {
 #ifdef CONFIG_DANUBE
 	{ .compatible = "lantiq,ppe-danube", .data = NULL },
-#elif defined CONFIG_AMAZON_SE
-	{ .compatible = "lantiq,ppe-ase", .data = NULL },
 #elif defined CONFIG_AR9
 	{ .compatible = "lantiq,ppe-arx100", .data = NULL },
 #elif defined CONFIG_VR9
@@ -1018,6 +1059,8 @@ static int ltq_ptm_probe(struct platform_device *pdev)
     char ver_str[256];
     struct port_cell_info port_cell = {0};
     struct device_node *np = pdev->dev.of_node;
+
+    g_ptm_dev = &pdev->dev;
 
     ret = init_priv_data();
     if ( ret != 0 ) {
@@ -1041,12 +1084,6 @@ static int ltq_ptm_probe(struct platform_device *pdev)
         ret = ptm_setup(np, g_net_dev[i], i);
         if (ret == -EPROBE_DEFER)
             goto INIT_TABLES_FAIL;
-    }
-
-    for ( i = 0; i < ARRAY_SIZE(g_net_dev); i++ ) {
-        ret = register_netdev(g_net_dev[i]);
-        if ( ret != 0 )
-            goto REGISTER_NETDEV_FAIL;
     }
 
     g_ptm_priv_data.irq = platform_get_irq(pdev, 0);
@@ -1078,6 +1115,17 @@ static int ltq_ptm_probe(struct platform_device *pdev)
 
     enable_irq(g_ptm_priv_data.irq);
 
+    /*
+     * Register the netdevs only after the mailbox interrupt is set up.
+     * ptm_open() enables the RX interrupt in MBOX_IGU1_IER, which the
+     * plain register write above would clobber.
+     */
+    for ( i = 0; i < ARRAY_SIZE(g_net_dev); i++ ) {
+        ret = register_netdev(g_net_dev[i]);
+        if ( ret != 0 )
+            goto REGISTER_NETDEV_FAIL;
+    }
+
     ifx_mei_atm_showtime_check(&g_showtime, &port_cell, &g_xdata_addr);
     if ( g_showtime ) {
 	ptm_showtime_enter(&port_cell, &g_xdata_addr);
@@ -1093,13 +1141,16 @@ static int ltq_ptm_probe(struct platform_device *pdev)
 
     return 0;
 
-PP32_START_FAIL:
-    free_irq(g_ptm_priv_data.irq, &g_ptm_priv_data);
-REQUEST_IRQ_PPE_MAILBOX_IGU1_INT_FAIL:
-    i = ARRAY_SIZE(g_net_dev);
 REGISTER_NETDEV_FAIL:
     while ( i-- )
         unregister_netdev(g_net_dev[i]);
+    /*  stop the firmware before its buffers and IRQ are freed  */
+    IFX_REG_W32(0, MBOX_IGU1_IER);
+    ifx_pp32_stop(0);
+    tasklet_kill(&g_swap_desc_tasklet);
+PP32_START_FAIL:
+    free_irq(g_ptm_priv_data.irq, &g_ptm_priv_data);
+REQUEST_IRQ_PPE_MAILBOX_IGU1_INT_FAIL:
     i = ARRAY_SIZE(g_net_dev);
 ALLOC_NETDEV_FAIL:
     while ( i-- ) {
@@ -1166,8 +1217,8 @@ static int __init queue_gamma_map_setup(char *line)
 }
 #endif
 static struct platform_driver ltq_ptm_driver = {
-	.probe = ltq_ptm_probe,
-	.remove_new = ltq_ptm_remove,
+	.probe  = ltq_ptm_probe,
+	.remove = ltq_ptm_remove,
 	.driver = {
 		.name = "ptm",
 		.of_match_table = ltq_ptm_match,

@@ -43,6 +43,7 @@
 
 
 #include <linux/wait.h>
+#include <linux/string.h>
 #include <linux/crypto.h>
 #include <linux/kernel.h>
 #include <linux/kthread.h>

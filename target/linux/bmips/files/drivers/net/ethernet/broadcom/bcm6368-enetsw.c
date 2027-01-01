@@ -323,7 +323,7 @@ static int bcm6368_enetsw_refill_rx(struct net_device *ndev, bool napi_mode)
  */
 static void bcm6368_enetsw_refill_rx_timer(struct timer_list *t)
 {
-	struct bcm6368_enetsw *priv = from_timer(priv, t, rx_timeout);
+	struct bcm6368_enetsw *priv = timer_container_of(priv, t, rx_timeout);
 	struct net_device *ndev = priv->net_dev;
 
 	spin_lock(&priv->rx_lock);
@@ -861,7 +861,7 @@ static int bcm6368_enetsw_stop(struct net_device *ndev)
 
 	netif_stop_queue(ndev);
 	napi_disable(&priv->napi);
-	del_timer_sync(&priv->rx_timeout);
+	timer_delete_sync(&priv->rx_timeout);
 
 	/* mask all interrupts */
 	dmac_writel(priv, 0, DMAC_IRMASK_REG, priv->rx_chan);
@@ -1145,7 +1145,7 @@ static struct platform_driver bcm6368_enetsw_driver = {
 		.of_match_table = bcm6368_enetsw_of_match,
 	},
 	.probe	= bcm6368_enetsw_probe,
-	.remove_new	= bcm6368_enetsw_remove,
+	.remove	= bcm6368_enetsw_remove,
 };
 module_platform_driver(bcm6368_enetsw_driver);
 

@@ -22,6 +22,7 @@
 *******************************************************************************/
 #define DEBUG
 #include <linux/init.h>
+#include <linux/string.h>
 #include <linux/types.h>
 #include <linux/delay.h>
 #include <linux/firmware.h>
