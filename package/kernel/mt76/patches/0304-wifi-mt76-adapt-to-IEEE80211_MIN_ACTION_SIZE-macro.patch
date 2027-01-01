@@ -1,0 +1,69 @@
+From: MinimaxFlora <265198154+MinimaxFlora@users.noreply.github.com>
+Subject: [PATCH] wifi: mt76: adapt to IEEE80211_MIN_ACTION_SIZE() macro
+
+mac80211 in backports 7.2 turned IEEE80211_MIN_ACTION_SIZE into a
+macro taking the last action field to size-check, and flattened
+mgmt->u.action.u.addba_req into mgmt->u.action.addba_req with a
+direct action_code member. The pinned mt76 source still uses the old
+constant and nested union, which fails to build.
+
+Adapt all three call sites (mt76_connac_mac, mt7925, mt7996) the same
+way upstream mt76 did.
+
+Signed-off-by: MinimaxFlora <265198154+MinimaxFlora@users.noreply.github.com>
+---
+ mt76_connac_mac.c | 6 +++---
+ mt7925/mac.c      | 4 ++--
+ mt7996/mac.c      | 4 ++--
+ 3 files changed, 7 insertions(+), 7 deletions(-)
+
+diff --git a/mt76_connac_mac.c b/mt76_connac_mac.c
+index ad539b22..0339e2e7 100644
+--- a/mt76_connac_mac.c
++++ b/mt76_connac_mac.c
+@@ -413,10 +413,10 @@ mt76_connac2_mac_write_txwi_80211(struct mt76_dev *dev, __le32 *txwi,
+ 	u32 val;
+ 
+ 	if (ieee80211_is_action(fc) &&
+-	    skb->len >= IEEE80211_MIN_ACTION_SIZE + 1 &&
++	    skb->len >= IEEE80211_MIN_ACTION_SIZE(addba_req.capab) &&
+ 	    mgmt->u.action.category == WLAN_CATEGORY_BACK &&
+-	    mgmt->u.action.u.addba_req.action_code == WLAN_ACTION_ADDBA_REQ) {
+-		u16 capab = le16_to_cpu(mgmt->u.action.u.addba_req.capab);
++	    mgmt->u.action.action_code == WLAN_ACTION_ADDBA_REQ) {
++		u16 capab = le16_to_cpu(mgmt->u.action.addba_req.capab);
+ 
+ 		txwi[5] |= cpu_to_le32(MT_TXD5_ADD_BA);
+ 		tid = (capab >> 2) & IEEE80211_QOS_CTL_TID_MASK;
+diff --git a/mt7925/mac.c b/mt7925/mac.c
+index 139c2a78..c47bd812 100644
+--- a/mt7925/mac.c
++++ b/mt7925/mac.c
+@@ -668,9 +668,9 @@ mt7925_mac_write_txwi_80211(struct mt76_dev *dev, __le32 *txwi,
+ 	u32 val;
+ 
+ 	if (ieee80211_is_action(fc) &&
+-	    skb->len >= IEEE80211_MIN_ACTION_SIZE + 1 &&
++	    skb->len >= IEEE80211_MIN_ACTION_SIZE(action_code) &&
+ 	    mgmt->u.action.category == WLAN_CATEGORY_BACK &&
+-	    mgmt->u.action.u.addba_req.action_code == WLAN_ACTION_ADDBA_REQ)
++	    mgmt->u.action.action_code == WLAN_ACTION_ADDBA_REQ)
+ 		tid = MT_TX_ADDBA;
+ 	else if (ieee80211_is_mgmt(hdr->frame_control))
+ 		tid = MT_TX_NORMAL;
+diff --git a/mt7996/mac.c b/mt7996/mac.c
+index f7694faf..7ecc75f0 100644
+--- a/mt7996/mac.c
++++ b/mt7996/mac.c
+@@ -763,9 +763,9 @@ mt7996_mac_write_txwi_80211(struct mt7996_dev *dev, __le32 *txwi,
+ 	u32 val;
+ 
+ 	if (ieee80211_is_action(fc) &&
+-	    skb->len >= IEEE80211_MIN_ACTION_SIZE + 1 &&
++	    skb->len >= IEEE80211_MIN_ACTION_SIZE(action_code) &&
+ 	    mgmt->u.action.category == WLAN_CATEGORY_BACK &&
+-	    mgmt->u.action.u.addba_req.action_code == WLAN_ACTION_ADDBA_REQ) {
++	    mgmt->u.action.action_code == WLAN_ACTION_ADDBA_REQ) {
+ 		if (is_mt7990(&dev->mt76))
+ 			txwi[6] |= cpu_to_le32(FIELD_PREP(MT_TXD6_TID_ADDBA, tid));
+ 		else

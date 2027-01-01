@@ -1,0 +1,30 @@
+From: MinimaxFlora <265198154+MinimaxFlora@users.noreply.github.com>
+Subject: [PATCH] wifi: mt76: mt7925: adapt to renamed EML capability defines
+
+mac80211 in backports 7.2 renamed IEEE80211_EML_CAP_EMLSR_PADDING_DELAY
+and IEEE80211_EML_CAP_EMLSR_TRANSITION_DELAY to the EML_ forms. The
+pinned mt76 source still uses the old names and fails to build.
+
+Rename both uses, matching upstream mt76. All other EMLSR defines used
+by mt76 still exist unchanged.
+
+Signed-off-by: MinimaxFlora <265198154+MinimaxFlora@users.noreply.github.com>
+---
+ mt7925/mcu.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/mt7925/mcu.c b/mt7925/mcu.c
+index 17a87a70..52329a40 100644
+--- a/mt7925/mcu.c
++++ b/mt7925/mcu.c
+@@ -1880,8 +1880,8 @@ mt7925_mcu_sta_eht_mld_tlv(struct sk_buff *skb,
+ 
+ 	eml_cap = (vif->cfg.eml_cap & (IEEE80211_EML_CAP_EMLSR_SUPP |
+ 				       IEEE80211_EML_CAP_TRANSITION_TIMEOUT)) |
+-		  (ext_capa->eml_capabilities & (IEEE80211_EML_CAP_EMLSR_PADDING_DELAY |
+-						IEEE80211_EML_CAP_EMLSR_TRANSITION_DELAY));
++		  (ext_capa->eml_capabilities & (IEEE80211_EML_CAP_EML_PADDING_DELAY |
++						IEEE80211_EML_CAP_EML_TRANSITION_DELAY));
+ 
+ 	if (eml_cap & IEEE80211_EML_CAP_EMLSR_SUPP) {
+ 		eht_mld->eml_cap[0] = u16_get_bits(eml_cap, GENMASK(7, 0));

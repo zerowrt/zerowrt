@@ -1,0 +1,25 @@
+From: MinimaxFlora <265198154+MinimaxFlora@users.noreply.github.com>
+Subject: [PATCH] wifi: mt76: mt7615: include linux/hex.h for mac_pton
+
+mt7615/debugfs.c uses mac_pton() without including the header that
+declares it. It used to arrive transitively, but with Linux 7.4 and
+mac80211 backports 7.2 that chain is gone and the build fails with an
+implicit declaration error.
+
+Include linux/hex.h directly.
+
+Signed-off-by: MinimaxFlora <265198154+MinimaxFlora@users.noreply.github.com>
+---
+ mt7615/debugfs.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+--- a/mt7615/debugfs.c
++++ b/mt7615/debugfs.c
+@@ -1,5 +1,7 @@
+ // SPDX-License-Identifier: BSD-3-Clause-Clear
+ 
++#include <linux/hex.h>
++
+ #include "mt7615.h"
+ 
+ static int

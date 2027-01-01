@@ -1,0 +1,30 @@
+From: MinimaxFlora <265198154+MinimaxFlora@users.noreply.github.com>
+Subject: [PATCH] wifi: mt76: mt76x02u: use hrtimer_setup
+
+Linux 7.4 removed hrtimer_init(); timers are initialized with
+hrtimer_setup() taking the callback directly. The pinned mt76 source
+still calls hrtimer_init() and assigns .function afterwards, which
+fails to build.
+
+Convert the only hrtimer_init() user in mt76, matching upstream.
+
+Signed-off-by: MinimaxFlora <265198154+MinimaxFlora@users.noreply.github.com>
+---
+ mt76x02_usb_core.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/mt76x02_usb_core.c b/mt76x02_usb_core.c
+index c94c2f66..4ca311d5 100644
+--- a/mt76x02_usb_core.c
++++ b/mt76x02_usb_core.c
+@@ -264,8 +264,8 @@ void mt76x02u_init_beacon_config(struct mt76x02_dev *dev)
+ 	};
+ 	dev->beacon_ops = &beacon_ops;
+ 
+-	hrtimer_init(&dev->pre_tbtt_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+-	dev->pre_tbtt_timer.function = mt76x02u_pre_tbtt_interrupt;
++	hrtimer_setup(&dev->pre_tbtt_timer, mt76x02u_pre_tbtt_interrupt,
++		      CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+ 	INIT_WORK(&dev->pre_tbtt_work, mt76x02u_pre_tbtt_work);
+ 
+ 	mt76x02_init_beacon_config(dev);

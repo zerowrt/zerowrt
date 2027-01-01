@@ -1,0 +1,61 @@
+From: MinimaxFlora <265198154+MinimaxFlora@users.noreply.github.com>
+Subject: [PATCH] wifi: mt76: pass wcid to mtk_wed_device_ppe_check
+
+The mtk_eth_soc flow-offload query series (pending-7.4 797-01) added a
+wcid argument to mtk_wed_device_ppe_check() so the ethernet driver can
+ask the wireless driver about the station behind an offloaded flow.
+The pinned mt76 source still calls the macro with four arguments,
+which fails to build against the patched mtk_wed.h.
+
+Pass msta->wcid.idx for mt7915 and the default link wcid for mt7996,
+matching upstream mt76.
+
+Signed-off-by: MinimaxFlora <265198154+MinimaxFlora@users.noreply.github.com>
+---
+ mt7915/mac.c |  3 ++-
+ mt7996/mac.c | 10 +++++++++-
+ 2 files changed, 11 insertions(+), 2 deletions(-)
+
+--- a/mt7915/mac.c
++++ b/mt7915/mac.c
+@@ -256,7 +256,8 @@ mt7915_wed_check_ppe(struct mt7915_dev *dev, struct mt76_queue *q,
+ 
+ 	mtk_wed_device_ppe_check(&dev->mt76.mmio.wed, skb,
+ 				 FIELD_GET(MT_DMA_PPE_CPU_REASON, info),
+-				 FIELD_GET(MT_DMA_PPE_ENTRY, info));
++				 FIELD_GET(MT_DMA_PPE_ENTRY, info),
++				 msta->wcid.idx);
+ }
+ 
+ static int
+--- a/mt7996/mac.c
++++ b/mt7996/mac.c
+@@ -385,12 +385,18 @@ mt7996_wed_check_ppe(struct mt7996_dev *dev, struct mt76_queue *q,
+ 		     struct mt7996_sta *msta, struct sk_buff *skb,
+ 		     u32 info)
+ {
++	struct mt7996_sta_link *msta_link;
+ 	struct ieee80211_vif *vif;
+ 	struct wireless_dev *wdev;
+ 
+ 	if (!msta || !msta->vif)
+ 		return;
+ 
++	/* the flow offload ops use the default link */
++	msta_link = mt7996_sta_link(msta, msta->deflink_id);
++	if (!msta_link)
++		return;
++
+ 	if (!mt76_queue_is_wed_rx(q))
+ 		return;
+ 
+@@ -404,7 +410,8 @@ mt7996_wed_check_ppe(struct mt7996_dev *dev, struct mt76_queue *q,
+ 
+ 	mtk_wed_device_ppe_check(&dev->mt76.mmio.wed, skb,
+ 				 FIELD_GET(MT_DMA_PPE_CPU_REASON, info),
+-				 FIELD_GET(MT_DMA_PPE_ENTRY, info));
++				 FIELD_GET(MT_DMA_PPE_ENTRY, info),
++				 msta_link->wcid.idx);
+ }
+ 
+ static int
