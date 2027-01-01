@@ -11,6 +11,9 @@ until a board enables it.
 Retain the Q6 reservation and both firmware files used by the ath11k
 firmware package. Name the shared-memory state bits in binding order.
 
+The Q6 reservation is 48 MiB, ending where the board m3-dump region
+starts, as in the VIKINGYFY device trees.
+
 Link: https://lore.kernel.org/r/20260803-rproc-v14-6-a1f87b0b0ad2@oss.qualcomm.com
 Based-on-patch-by: Manikanta Mylavarapu <manikanta.mylavarapu@oss.qualcomm.com>
 Signed-off-by: Satoshi Ikeuchi <satosan.ikm@gmail.com>
@@ -32,7 +35,7 @@ Signed-off-by: Satoshi Ikeuchi <satosan.ikm@gmail.com>
  		};
 +
 +		q6_region: wcss@4ab00000 {
-+			reg = <0x0 0x4ab00000 0x0 0x2b00000>;
++			reg = <0x0 0x4ab00000 0x0 0x3000000>;
 +			no-map;
 +		};
 +	};

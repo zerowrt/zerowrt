@@ -19,7 +19,7 @@ Signed-off-by: Satoshi Ikeuchi <satosan.ikm@gmail.com>
 +++ b/arch/arm64/boot/dts/qcom/ipq9574.dtsi
 @@ -228,6 +228,7 @@
  		q6_region: wcss@4ab00000 {
- 			reg = <0x0 0x4ab00000 0x0 0x2b00000>;
+ 			reg = <0x0 0x4ab00000 0x0 0x3000000>;
  			no-map;
 +			status = "disabled";
  		};
