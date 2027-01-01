@@ -11,16 +11,28 @@
 
 # ZeroWrt ソースリポジトリへようこそ
 
-公式 OpenWrt v25.12.7 安定版をベースに、Linux 7.4 カーネルを搭載
+公式 OpenWrt v25.12.7 安定版をベースに、Linux 7.4 カーネルを搭載。
+
+<div align="center">
+
+![OpenWrt 25.12](https://img.shields.io/badge/OpenWrt-25.12-00B5E2?style=flat-square)
+![Linux 7.4](https://img.shields.io/badge/Linux-7.4-FCC624?style=flat-square&logo=linux&logoColor=black)
+![プラットフォーム](https://img.shields.io/badge/%E3%83%97%E3%83%A9%E3%83%83%E3%83%88%E3%83%95%E3%82%A9%E3%83%BC%E3%83%A0-4-2EA44F?style=flat-square)
+![ライセンス](https://img.shields.io/badge/%E3%83%A9%E3%82%A4%E3%82%BB%E3%83%B3%E3%82%B9-GPL--2.0--only-blue?style=flat-square)
+![ブランチ](https://img.shields.io/badge/%E3%83%96%E3%83%A9%E3%83%B3%E3%83%81-zerowrt--25.12-F05032?style=flat-square&logo=git&logoColor=white)
+
+</div>
 
 ZeroWrt は [OpenWrt](https://openwrt.org) のフォークで、中国本土のユーザーを対象に、より多くのパッケージを移植し、より多くのデバイスをサポートし、デフォルトで最適化されたプロファイルとローカライズ変更を含んでいます。`zerowrt-25.12` ブランチは公式 OpenWrt 25.12.x ポイントリリースに追随し、すべてのサポート対象プラットフォームで Linux 7.4 カーネルを使用します。
 
-サポート対象プラットフォーム：
+## サポート対象プラットフォーム
 
-- **x86_64** — 汎用 x86/64 デバイス
-- **mediatek_filogic** — MediaTek Filogic デバイス
-- **qualcommax** — Qualcomm IPQ60xx / IPQ807x デバイス（NSS/PPE ハードウェアオフロード対応）
-- **qualcommbe** — Qualcomm IPQ53xx / IPQ95xx デバイス
+| プラットフォーム | SoC | 説明 |
+| --- | --- | --- |
+| **x86_64** | 汎用 x86/64 | PC、ミニ PC、仮想マシン |
+| **mediatek_filogic** | MediaTek Filogic | MT798x シリーズデバイス |
+| **qualcommax** | Qualcomm IPQ60xx / IPQ807x | NSS/PPE ハードウェアオフロード対応 |
+| **qualcommbe** | Qualcomm IPQ53xx / IPQ95xx | Wi-Fi 7 デバイス |
 
 ## 公式チャンネル
 

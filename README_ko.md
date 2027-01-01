@@ -11,16 +11,28 @@
 
 # ZeroWrt 소스 저장소에 오신 것을 환영합니다
 
-공식 OpenWrt v25.12.7 안정 릴리스 기반, Linux 7.4 커널 탑재
+공식 OpenWrt v25.12.7 안정 릴리스 기반, Linux 7.4 커널 탑재.
+
+<div align="center">
+
+![OpenWrt 25.12](https://img.shields.io/badge/OpenWrt-25.12-00B5E2?style=flat-square)
+![Linux 7.4](https://img.shields.io/badge/Linux-7.4-FCC624?style=flat-square&logo=linux&logoColor=black)
+![플랫폼](https://img.shields.io/badge/%ED%94%8C%EB%9E%AB%ED%8F%BC-4-2EA44F?style=flat-square)
+![라이선스](https://img.shields.io/badge/%EB%9D%BC%EC%9D%B4%EC%84%A0%EC%8A%A4-GPL--2.0--only-blue?style=flat-square)
+![브랜치](https://img.shields.io/badge/%EB%B8%8C%EB%9E%9C%EC%B9%98-zerowrt--25.12-F05032?style=flat-square&logo=git&logoColor=white)
+
+</div>
 
 ZeroWrt는 [OpenWrt](https://openwrt.org)의 포크로, 중국 본토 사용자를 대상으로 더 많은 패키지를 이식하고, 더 많은 장치를 지원하며, 기본 최적화 프로필과 현지화 수정을 포함합니다. `zerowrt-25.12` 브랜치는 공식 OpenWrt 25.12.x 포인트 릴리스를 따르며, 지원되는 모든 플랫폼에서 Linux 7.4 커널을 사용합니다.
 
-지원 플랫폼:
+## 지원 플랫폼
 
-- **x86_64** — 일반 x86/64 장치
-- **mediatek_filogic** — MediaTek Filogic 장치
-- **qualcommax** — Qualcomm IPQ60xx / IPQ807x 장치, NSS/PPE 하드웨어 오프로드 지원
-- **qualcommbe** — Qualcomm IPQ53xx / IPQ95xx 장치
+| 플랫폼 | SoC | 설명 |
+| --- | --- | --- |
+| **x86_64** | 일반 x86/64 | PC, 미니 PC 및 가상 머신 |
+| **mediatek_filogic** | MediaTek Filogic | MT798x 시리즈 장치 |
+| **qualcommax** | Qualcomm IPQ60xx / IPQ807x | NSS/PPE 하드웨어 오프로드 지원 |
+| **qualcommbe** | Qualcomm IPQ53xx / IPQ95xx | Wi-Fi 7 장치 |
 
 ## 공식 채널
 

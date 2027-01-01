@@ -11,16 +11,28 @@
 
 # 歡迎來到 ZeroWrt 原始碼倉庫
 
-基於官方 OpenWrt v25.12.7 穩定版，搭載 Linux 7.4 核心
+基於官方 OpenWrt v25.12.7 穩定版，搭載 Linux 7.4 核心。
+
+<div align="center">
+
+![OpenWrt 25.12](https://img.shields.io/badge/OpenWrt-25.12-00B5E2?style=flat-square)
+![Linux 7.4](https://img.shields.io/badge/Linux-7.4-FCC624?style=flat-square&logo=linux&logoColor=black)
+![平台](https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-4-2EA44F?style=flat-square)
+![授權](https://img.shields.io/badge/%E6%8E%88%E6%AC%8A-GPL--2.0--only-blue?style=flat-square)
+![分支](https://img.shields.io/badge/%E5%88%86%E6%94%AF-zerowrt--25.12-F05032?style=flat-square&logo=git&logoColor=white)
+
+</div>
 
 ZeroWrt 是 [OpenWrt](https://openwrt.org) 的一個分支，面向中國大陸使用者，移植了更多軟體套件、支援更多裝置，並包含預設最佳化設定與在地化修改。`zerowrt-25.12` 分支跟隨官方 OpenWrt 25.12.x 小版本更新，所有支援平台均使用 Linux 7.4 核心。
 
-支援的平台：
+## 支援平台
 
-- **x86_64** — 通用 x86/64 裝置
-- **mediatek_filogic** — MediaTek Filogic 裝置
-- **qualcommax** — Qualcomm IPQ60xx / IPQ807x 裝置，支援 NSS/PPE 硬體卸載
-- **qualcommbe** — Qualcomm IPQ53xx / IPQ95xx 裝置
+| 平台 | 晶片 | 說明 |
+| --- | --- | --- |
+| **x86_64** | 通用 x86/64 | PC、小主機與虛擬機 |
+| **mediatek_filogic** | MediaTek Filogic | MT798x 系列裝置 |
+| **qualcommax** | Qualcomm IPQ60xx / IPQ807x | 支援 NSS/PPE 硬體卸載 |
+| **qualcommbe** | Qualcomm IPQ53xx / IPQ95xx | Wi-Fi 7 裝置 |
 
 ## 官方渠道
 
