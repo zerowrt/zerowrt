@@ -1,0 +1,9 @@
+#!/bin/sh
+# Earlier versions put the modem's raw-IP devices in fw4's flow table with
+# a script include. fw4 lists the layer 3 device of each zone network
+# itself, and an include keeps "fw4 refresh" from ever vouching for the
+# loaded ruleset, so a config kept across an upgrade drops it.
+
+uci -q delete firewall.nss_wifi_flowtable && uci -q commit firewall
+
+exit 0
