@@ -1,0 +1,75 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: MinimaxFlora <MinimaxFlora@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 01:40:00 +0800
+Subject: [PATCH] firewall4: add tcpcca defaults option
+
+Register defaults.tcpcca (bbr3/cubic/reno/roccet, default cubic) so
+LuCI can offer a TCP congestion control selector like LEDE. The init
+script validates the value against a whitelist, loads the module and
+applies it via sysctl on start/restart/reload; bbr3 maps to the
+kernel algorithm name bbr.
+
+Signed-off-by: MinimaxFlora <MinimaxFlora@users.noreply.github.com>
+---
+--- a/root/etc/config/firewall
++++ b/root/etc/config/firewall
+@@ -7,6 +7,7 @@
+ # 0 - use nft_fullcone originated from Chion82
+ # 1 - use bcm fullconenat from broadcom ASUS Merlin
+ 	option brcmfullcone 	0
++	option tcpcca		cubic
+ 
+ config zone
+ 	option name		lan
+--- a/root/etc/init.d/firewall
++++ b/root/etc/init.d/firewall
+@@ -10,12 +10,31 @@
+ 	procd_add_raw_trigger "netifd.wireless.done" 250 fw4 -q refresh
+ }
+ 
++apply_tcpcca() {
++	local tcpcca algo
++
++	tcpcca="$(uci -q get firewall.@defaults[0].tcpcca)"
++	case "$tcpcca" in
++		bbr3) algo=bbr ;;
++		cubic|reno|roccet) algo="$tcpcca" ;;
++		'') algo=cubic ;;
++		*) return 0 ;;
++	esac
++
++	modprobe "tcp_$algo" 2>/dev/null
++	if grep -qw "$algo" /proc/sys/net/ipv4/tcp_available_congestion_control; then
++		sysctl -w "net.ipv4.tcp_congestion_control=$algo" >/dev/null 2>&1
++	fi
++}
++
+ restart() {
+ 	fw4 restart
++	apply_tcpcca
+ }
+ 
+ start_service() {
+ 	fw4 ${QUIET} start
++	apply_tcpcca
+ }
+ 
+ stop_service() {
+@@ -24,6 +42,7 @@
+ 
+ reload_service() {
+ 	fw4 reload
++	apply_tcpcca
+ }
+ 
+ boot() {
+--- a/root/usr/share/ucode/fw4.uc
++++ b/root/usr/share/ucode/fw4.uc
+@@ -2467,6 +2467,7 @@
+ 			disable_ipv6: [ "bool", null, UNSUPPORTED ],
+ 			flow_offloading: [ "bool", "0" ],
+ 			flow_offloading_hw: [ "bool", "0" ],
++			tcpcca: [ "string", "cubic" ],
+ 
+ 			auto_includes: [ "bool", "1" ]
+ 		});

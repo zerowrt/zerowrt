@@ -9,10 +9,10 @@ PKG_RELEASE:=2
 
 PKG_SOURCE_PROTO:=git
 PKG_SOURCE_URL=$(PROJECT_GIT)/project/firewall4.git
-PKG_SOURCE_DATE:=2025-03-17
-PKG_SOURCE_VERSION:=b6e5157527d361f99ad52eaa6da273cb0f2dfd59
-PKG_MIRROR_HASH:=fb563b493411922a8fbddf6a5a6766cffa47f87621e056b8dcf38309091835eb
-PKG_MAINTAINER:=Jo-Philipp Wich <jo@mein.io>
+PKG_SOURCE_DATE:=2026-12-29
+PKG_SOURCE_VERSION:=0aaebe8e42c73d767b051ae5172fe7e79b679a13
+PKG_MIRROR_HASH:=a3399c8d732cbdab80f1df2c3c1ecdf2b4902fd520af073199dbd1644d84ef68
+PKG_MAINTAINER:=
 PKG_LICENSE:=ISC
 
 include $(INCLUDE_DIR)/package.mk
@@ -23,7 +23,7 @@ define Package/firewall4
   TITLE:=OpenWrt 4th gen firewall
   DEPENDS:= \
 	+kmod-nft-core +kmod-nft-fib +kmod-nft-offload \
-	+kmod-nft-nat \
+	+kmod-nft-nat +kmod-nft-fullcone +kmod-tcp-bbr3 +kmod-tcp-roccet \
 	+nftables-json \
 	+ucode +ucode-mod-fs +ucode-mod-ubus +ucode-mod-uci
   EXTRA_DEPENDS:=ucode (>=2022.03.22)
@@ -39,6 +39,7 @@ endef
 define Package/firewall4/conffiles
 /etc/config/firewall
 /etc/nftables.d/
+/etc/firewall4.user
 endef
 
 define Package/firewall4/install
