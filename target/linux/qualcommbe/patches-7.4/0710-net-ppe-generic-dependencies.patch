@@ -1,0 +1,301 @@
+From: ZeroWrt <noreply@zerowrt.local>
+Subject: [PATCH] net: ppe: add generic dependencies for PPE offload
+
+Provide the PPP channel notifier, RTL837X 802.1ad DSA tag protocol
+value and IPv6 tunnel flow-offload query that the VIKINGYFY
+immortalwrt PPE offload series expects from generic code, adapted
+to Linux 7.4. The tunnel_type flow-action field does not exist in
+7.4; the IP_TUNNEL_INFO_IPV6 mode check covers it.
+
+---
+--- a/drivers/net/ethernet/qualcomm/ppe/ppe_flowtable.c
++++ b/drivers/net/ethernet/qualcomm/ppe/ppe_flowtable.c
+@@ -2095,7 +2095,7 @@ static bool ppe_ft_lwt_encap(const struc
+ {
+ 	const struct ip_tunnel_info *info = act->tunnel;
+ 
+-	if (act->tunnel_type != LWTUNNEL_ENCAP_IP6 || !info ||
++	if (!info ||
+ 	    (info->mode & (IP_TUNNEL_INFO_TX | IP_TUNNEL_INFO_IPV6 |
+ 			   IP_TUNNEL_INFO_BRIDGE)) !=
+ 	    (IP_TUNNEL_INFO_TX | IP_TUNNEL_INFO_IPV6) ||
+--- a/drivers/net/ppp/ppp_generic.c
++++ b/drivers/net/ppp/ppp_generic.c
+@@ -3583,6 +3583,21 @@ ppp_find_channel(struct ppp_net *pn, int
+ 	return NULL;
+ }
+ 
++static BLOCKING_NOTIFIER_HEAD(ppp_channel_notifier_chain);
++
++int ppp_register_channel_notifier(struct notifier_block *nb)
++{
++	return blocking_notifier_chain_register(&ppp_channel_notifier_chain,
++						nb);
++}
++EXPORT_SYMBOL(ppp_register_channel_notifier);
++
++void ppp_unregister_channel_notifier(struct notifier_block *nb)
++{
++	blocking_notifier_chain_unregister(&ppp_channel_notifier_chain, nb);
++}
++EXPORT_SYMBOL(ppp_unregister_channel_notifier);
++
+ /*
+  * Connect a PPP channel to a PPP interface unit.
+  */
+@@ -3638,6 +3653,9 @@ ppp_connect_channel(struct channel *pch,
+ 	spin_unlock(&pch->upl);
+  out:
+ 	mutex_unlock(&pn->all_ppp_mutex);
++	if (!ret)
++		blocking_notifier_call_chain(&ppp_channel_notifier_chain,
++					     PPP_CHANNEL_CONNECT, dev);
+ 	return ret;
+ }
+ 
+@@ -3660,6 +3678,9 @@ ppp_disconnect_channel(struct channel *p
+ 		if (--ppp->n_channels == 0)
+ 			wake_up_interruptible(&ppp->file.rwait);
+ 		ppp_unlock(ppp);
++		blocking_notifier_call_chain(&ppp_channel_notifier_chain,
++					     PPP_CHANNEL_DISCONNECT,
++					     netdev_from_priv(ppp));
+ 		synchronize_net();
+ 		ppp_release_interface(ppp);
+ 		err = 0;
+--- a/include/linux/ppp_channel.h
++++ b/include/linux/ppp_channel.h
+@@ -16,6 +16,7 @@
+  */
+ 
+ #include <linux/list.h>
++#include <linux/notifier.h>
+ #include <linux/skbuff.h>
+ #include <linux/poll.h>
+ #include <net/net_namespace.h>
+@@ -73,6 +74,17 @@ extern int ppp_channel_index(struct ppp_
+ /* Get the unit number associated with a channel, or -1 if none */
+ extern int ppp_unit_number(struct ppp_channel *);
+ 
++enum ppp_channel_event {
++	PPP_CHANNEL_CONNECT,
++	PPP_CHANNEL_DISCONNECT,
++};
++
++/* Register for PPP channel connect/disconnect events. The notifier
++ * receives the PPP unit net_device as its data pointer.
++ */
++extern int ppp_register_channel_notifier(struct notifier_block *nb);
++extern void ppp_unregister_channel_notifier(struct notifier_block *nb);
++
+ /* Get the device name associated with a channel, or NULL if none.
+  * Caller must hold RCU read lock.
+  */
+--- a/include/net/dsa.h
++++ b/include/net/dsa.h
+@@ -65,6 +65,7 @@ struct tc_action;
+ #define DSA_TAG_PROTO_MXL862_8021Q_VALUE	37
+ #define DSA_TAG_PROTO_QCA_8021Q_VALUE		38
+ #define DSA_TAG_PROTO_QCA_4B_VALUE		39
++#define DSA_TAG_PROTO_RTL837X_8021AD_VALUE	40
+ 
+ enum dsa_tag_protocol {
+ 	DSA_TAG_PROTO_NONE		= DSA_TAG_PROTO_NONE_VALUE,
+@@ -107,6 +108,7 @@ enum dsa_tag_protocol {
+ 	DSA_TAG_PROTO_MXL862_8021Q	= DSA_TAG_PROTO_MXL862_8021Q_VALUE,
+ 	DSA_TAG_PROTO_QCA_8021Q		= DSA_TAG_PROTO_QCA_8021Q_VALUE,
+ 	DSA_TAG_PROTO_QCA_4B		= DSA_TAG_PROTO_QCA_4B_VALUE,
++	DSA_TAG_PROTO_RTL837X_8021AD	= DSA_TAG_PROTO_RTL837X_8021AD_VALUE,
+ };
+ 
+ struct dsa_switch;
+--- a/include/net/ip6_tunnel.h
++++ b/include/net/ip6_tunnel.h
+@@ -80,6 +80,23 @@ struct ip6_tnl {
+ 	int mlink;
+ };
+ 
++struct ip6_tnl_flow_offload_key {
++	__be32 addr;
++	__be16 port;
++};
++
++struct ip6_tnl_flow_offload_info {
++	struct in6_addr local;
++	struct in6_addr remote;
++	int link;
++	u8 hop_limit;
++	unsigned int mtu;
++};
++
++int dev_ip6_tnl_flow_offload(struct net_device *dev,
++			     const struct ip6_tnl_flow_offload_key *key,
++			     struct ip6_tnl_flow_offload_info *info);
++
+ struct ip6_tnl_encap_ops {
+ 	size_t (*encap_hlen)(struct ip_tunnel_encap *e);
+ 	int (*build_header)(struct sk_buff *skb, struct ip_tunnel_encap *e,
+--- a/net/ipv6/ip6_tunnel.c
++++ b/net/ipv6/ip6_tunnel.c
+@@ -101,6 +101,77 @@ static inline int ip6_tnl_mpls_supported
+ 	return IS_ENABLED(CONFIG_MPLS);
+ }
+ 
++
++int dev_ip6_tnl_flow_offload(struct net_device *dev,
++			     const struct ip6_tnl_flow_offload_key *key,
++			     struct ip6_tnl_flow_offload_info *info)
++{
++	struct ip6_tnl *t;
++	struct __ip6_tnl_fmr *fmr;
++
++	if (!dev || dev->type != ARPHRD_TUNNEL6 || !key || !info)
++		return -EOPNOTSUPP;
++	t = netdev_priv(dev);
++	if (!t || t->dev != dev)
++		return -EOPNOTSUPP;
++
++	info->local = t->parms.laddr;
++	info->remote = t->parms.raddr;
++	info->link = t->parms.link;
++	info->hop_limit = t->parms.hop_limit ?: 64;
++	info->mtu = dev->mtu;
++
++	for (fmr = t->parms.fmrs; fmr; fmr = fmr->next) {
++		int psidlen = fmr->ea_len - (32 - fmr->ip4_prefix_len);
++		int frombyte, fromrem, bytes;
++		u64 eabits, tmp = 0;
++		u16 psidbits = 0;
++		u32 addr = ntohl(key->addr);
++		u32 mask;
++
++		if (fmr->ip4_prefix_len > 32 || psidlen < 0)
++			continue;
++		mask = fmr->ip4_prefix_len ?
++			(~0U << (32 - fmr->ip4_prefix_len)) : 0;
++		if ((addr & mask) != (ntohl(fmr->ip4_prefix.s_addr) & mask))
++			continue;
++
++		if (psidlen > 0) {
++			psidbits = ntohs(key->port);
++			psidbits >>= 16 - psidlen - fmr->offset;
++			psidbits = (u16)(psidbits << (16 - psidlen));
++		}
++		eabits = ((u64)addr) << (32 + fmr->ip4_prefix_len);
++		if (psidlen > 0)
++			eabits |= ((u64)psidbits) <<
++				  (48 - (fmr->ea_len - psidlen));
++
++		info->remote = fmr->ip6_prefix;
++		memcpy(&info->remote.s6_addr[10], &key->addr,
++		       sizeof(key->addr));
++		info->remote.s6_addr16[7] =
++			htons(psidlen ? psidbits >> (16 - psidlen) : 0);
++
++		frombyte = fmr->ip6_prefix_len / 8;
++		fromrem = fmr->ip6_prefix_len % 8;
++		bytes = sizeof(struct in6_addr) - frombyte;
++		if (bytes > sizeof(u64))
++			bytes = sizeof(u64);
++		memcpy(&tmp, &info->remote.s6_addr[frombyte], bytes);
++		tmp = be64_to_cpu(tmp) &
++			~(((((u64)1) << fmr->ea_len) - 1) <<
++			  (64 - fmr->ea_len - fromrem));
++		tmp = cpu_to_be64(tmp | (eabits >> fromrem));
++		memcpy(&info->remote.s6_addr[frombyte], &tmp, bytes);
++		break;
++	}
++
++	if (ipv6_addr_any(&info->local) || ipv6_addr_any(&info->remote))
++		return -EOPNOTSUPP;
++	return 0;
++}
++EXPORT_SYMBOL_GPL(dev_ip6_tnl_flow_offload);
++
+ /**
+  * ip6_tnl_lookup - fetch tunnel matching the end-point addresses
+  *   @net: network namespace
+--- /dev/null
++++ b/include/linux/soc/qcom/ipq-wifi.h
+@@ -0,0 +1,51 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef _LINUX_SOC_QCOM_IPQ_WIFI_H
++#define _LINUX_SOC_QCOM_IPQ_WIFI_H
++
++#include <linux/of.h>
++#include <linux/string.h>
++
++static inline bool ipq_wifi_node_available(struct device_node *node)
++{
++	return node && of_device_is_available(node);
++}
++
++static inline bool ipq_wifi_node_is_wifi(struct device_node *node)
++{
++	const char *compat;
++
++	if (of_property_read_string(node, "compatible", &compat))
++		return false;
++	return strstr(compat, "wifi") || str_has_prefix(compat, "pci17cb,");
++}
++
++/*
++ * Stable DS node index for a WLAN device: AHB radios first, then PCI
++ * radios, each in device-tree path order. Independent of probe order.
++ */
++static inline int ipq_wifi_pci_index(struct device_node *node,
++				     const char *pci_compat)
++{
++	struct device_node *other;
++	bool pci;
++	int index = 0;
++
++	if (!node)
++		return -EINVAL;
++	pci = of_device_is_compatible(node, pci_compat);
++	for_each_node_with_property(other, "compatible") {
++		bool other_pci;
++
++		if (!ipq_wifi_node_is_wifi(other) ||
++		    !ipq_wifi_node_available(other))
++			continue;
++		other_pci = of_device_is_compatible(other, pci_compat);
++		if (other_pci < pci ||
++		    (other_pci == pci &&
++		     strcmp(other->full_name, node->full_name) < 0))
++			index++;
++	}
++	return index;
++}
++
++#endif /* _LINUX_SOC_QCOM_IPQ_WIFI_H */
+--- a/include/net/pkt_cls.h
++++ b/include/net/pkt_cls.h
+@@ -1056,6 +1056,7 @@ enum tc_tbf_command {
+ struct tc_tbf_qopt_offload_replace_params {
+ 	struct psched_ratecfg rate;
+ 	u32 max_size;
++	u32 limit;
+ 	struct gnet_stats_queue *qstats;
+ };
+ 
+--- a/net/sched/sch_tbf.c
++++ b/net/sched/sch_tbf.c
+@@ -155,6 +155,7 @@ static void tbf_offload_change(struct Qd
+ 	qopt.parent = sch->parent;
+ 	qopt.replace_params.rate = q->rate;
+ 	qopt.replace_params.max_size = q->max_size;
++	qopt.replace_params.limit = q->limit;
+ 	qopt.replace_params.qstats = &sch->qstats;
+ 
+ 	dev->netdev_ops->ndo_setup_tc(dev, TC_SETUP_QDISC_TBF, &qopt);
+--- a/drivers/net/ethernet/qualcomm/Kconfig
++++ b/drivers/net/ethernet/qualcomm/Kconfig
+@@ -70,6 +70,7 @@ config QCOM_PPE
+ 	select PHYLINK
+ 	select PCS_QCOM_IPQ9574
+ 	select NET_SWITCHDEV
++	select IPV6_TUNNEL if IPV6
+ 	help
+ 	  This driver supports the Qualcomm Technologies, Inc. packet
+ 	  process engine (PPE) available with IPQ SoC. The PPE includes
