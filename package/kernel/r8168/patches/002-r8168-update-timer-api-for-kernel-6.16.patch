@@ -1,0 +1,59 @@
+From: MinimaxFlora <265198154+MinimaxFlora@users.noreply.github.com>
+Subject: [PATCH] r8168: update timer API usage for kernel 6.16+
+
+Linux 6.16 renamed del_timer_sync/from_timer to
+timer_delete_sync/timer_container_of and Linux 7.4 removed the old
+names. Use the new API on 6.16+ following sbwml's r8101 patch.
+
+Signed-off-by: MinimaxFlora <265198154+MinimaxFlora@users.noreply.github.com>
+---
+--- a/src/r8168_n.c
++++ b/src/r8168_n.c
+@@ -26089,7 +26089,11 @@
+ /*
+ static inline void rtl8168_delete_esd_timer(struct net_device *dev, struct timer_list *timer)
+ {
++        #if LINUX_VERSION_CODE < KERNEL_VERSION(6,16,0)
+         del_timer_sync(timer);
++        #else
++        timer_delete_sync(timer);
++        #endif
+ }
+ 
+ static inline void rtl8168_request_esd_timer(struct net_device *dev)
+@@ -26106,7 +26110,11 @@
+ 
+ static inline void rtl8168_delete_link_timer(struct net_device *dev, struct timer_list *timer)
+ {
++        #if LINUX_VERSION_CODE < KERNEL_VERSION(6,16,0)
+         del_timer_sync(timer);
++        #else
++        timer_delete_sync(timer);
++        #endif
+ }
+ 
+ static inline void rtl8168_request_link_timer(struct net_device *dev)
+@@ -28483,7 +28491,11 @@
+         struct rtl8168_private *tp = netdev_priv(dev);
+         struct timer_list *timer = &tp->esd_timer;
+ #else
++        #if LINUX_VERSION_CODE < KERNEL_VERSION(6,16,0)
+         struct rtl8168_private *tp = from_timer(tp, t, esd_timer);
++        #else
++        struct rtl8168_private *tp = timer_container_of(tp, t, esd_timer);
++        #endif
+         //struct net_device *dev = tp->dev;
+         struct timer_list *timer = t;
+ #endif
+@@ -28506,7 +28518,11 @@
+         struct rtl8168_private *tp = netdev_priv(dev);
+         struct timer_list *timer = &tp->link_timer;
+ #else
++        #if LINUX_VERSION_CODE < KERNEL_VERSION(6,16,0)
+         struct rtl8168_private *tp = from_timer(tp, t, link_timer);
++        #else
++        struct rtl8168_private *tp = timer_container_of(tp, t, link_timer);
++        #endif
+         struct net_device *dev = tp->dev;
+         struct timer_list *timer = t;
+ #endif

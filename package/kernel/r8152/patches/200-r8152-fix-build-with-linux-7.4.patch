@@ -1,0 +1,31 @@
+From: MinimaxFlora <265198154+MinimaxFlora@users.noreply.github.com>
+Subject: [PATCH] r8152: fix build with Linux 7.4
+
+hex2bin is declared in linux/hex.h and the
+usb_register_device_driver macro takes only the driver argument on
+Linux 7.4.
+
+Signed-off-by: MinimaxFlora <265198154+MinimaxFlora@users.noreply.github.com>
+---
+--- a/src/r8152.c
++++ b/src/r8152.c
+@@ -21,6 +21,7 @@
+ #include <linux/usb.h>
+ #include <linux/of.h>
+ #include <linux/crc32.h>
++#include <linux/hex.h>
+ #include <linux/if_vlan.h>
+ #include <linux/uaccess.h>
+ #include <linux/list.h>
+@@ -32706,7 +32707,11 @@
+ {
+ 	int ret;
+ 
++#if LINUX_VERSION_CODE < KERNEL_VERSION(7,0,0)
+ 	ret = usb_register_device_driver(&rtl8152_cfgselector_driver, THIS_MODULE);
++#else
++	ret = usb_register_device_driver(&rtl8152_cfgselector_driver);
++#endif
+ 	if (ret)
+ 		return ret;
+ 	return usb_register(&rtl8152_driver);
