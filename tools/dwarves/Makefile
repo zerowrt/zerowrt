@@ -7,7 +7,7 @@ PKG_VERSION:=1.31
 PKG_RELEASE:=1
 
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_VERSION).tar.xz
-PKG_SOURCE_URL:=https://fedorapeople.org/~acme/dwarves/
+PKG_SOURCE_URL:=https://dwarves.tatalvpai.vip/tools/ https://fedorapeople.org/~acme/dwarves/
 PKG_HASH:=0a7f255ccacf8cc7f8cd119099eb327179b4b3c67cb015af646af6d0cb03054d
 
 PKG_MAINTAINER:=Tony Ambardar <itugrok@yahoo.com>
